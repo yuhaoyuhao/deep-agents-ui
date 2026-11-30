@@ -1,17 +1,21 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useStream } from "@langchain/langgraph-sdk/react";
 import {
   type Message,
   type Assistant,
   type Checkpoint,
+  type ThreadState,
 } from "@langchain/langgraph-sdk";
 import { v4 as uuidv4 } from "uuid";
 import type { UseStreamThread } from "@langchain/langgraph-sdk/react";
+import { toast } from "sonner";
 import type { TodoItem } from "@/app/types/types";
 import { useClient } from "@/providers/ClientProvider";
 import { useQueryState } from "nuqs";
+import { getConfig } from "@/lib/config";
+import { findLatestReport, sendReportEmail, toSubject } from "@/lib/email";
 
 export type StateType = {
   messages: Message[];
@@ -36,6 +40,28 @@ export function useChat({
 }) {
   const [threadId, setThreadId] = useQueryState("threadId");
   const client = useClient();
+  const emailedReportId = useRef<string | null>(null);
+
+  const handleFinish = useCallback(
+    (state: ThreadState<StateType>) => {
+      onHistoryRevalidate?.();
+
+      const config = getConfig();
+      if (config?.autoEmailReport === false || !config?.deploymentUrl) return;
+
+      // An interrupted run has no final report, and resuming it would mail twice.
+      if ((state.values as { __interrupt__?: unknown }).__interrupt__) return;
+
+      const report = findLatestReport(state.values?.messages ?? []);
+      if (!report || report.id === emailedReportId.current) return;
+      emailedReportId.current = report.id;
+
+      sendReportEmail(config.deploymentUrl, toSubject(report.text), report.text)
+        .then((detail) => toast.success(detail))
+        .catch((error: Error) => toast.error(error.message));
+    },
+    [onHistoryRevalidate]
+  );
 
   const stream = useStream<StateType>({
     assistantId: activeAssistant?.assistant_id || "",
@@ -47,7 +73,7 @@ export function useChat({
     // Enable fetching state history when switching to existing threads
     fetchStateHistory: true,
     // Revalidate thread list when stream finishes, errors, or creates new thread
-    onFinish: onHistoryRevalidate,
+    onFinish: handleFinish,
     onError: onHistoryRevalidate,
     onCreated: onHistoryRevalidate,
     experimental_thread: thread,

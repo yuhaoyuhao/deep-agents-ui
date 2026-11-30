@@ -2,6 +2,8 @@ export interface StandaloneConfig {
   deploymentUrl: string;
   assistantId: string;
   langsmithApiKey?: string;
+  /** Defaults to enabled when absent, since the agent used to mail every report itself. */
+  autoEmailReport?: boolean;
 }
 
 const CONFIG_KEY = "deep-agent-config";

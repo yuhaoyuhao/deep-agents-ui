@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { StandaloneConfig } from "@/lib/config";
 
 interface ConfigDialogProps {
@@ -36,12 +37,16 @@ export function ConfigDialog({
   const [langsmithApiKey, setLangsmithApiKey] = useState(
     initialConfig?.langsmithApiKey || ""
   );
+  const [autoEmailReport, setAutoEmailReport] = useState(
+    initialConfig?.autoEmailReport !== false
+  );
 
   useEffect(() => {
     if (open && initialConfig) {
       setDeploymentUrl(initialConfig.deploymentUrl);
       setAssistantId(initialConfig.assistantId);
       setLangsmithApiKey(initialConfig.langsmithApiKey || "");
+      setAutoEmailReport(initialConfig.autoEmailReport !== false);
     }
   }, [open, initialConfig]);
 
@@ -55,6 +60,7 @@ export function ConfigDialog({
       deploymentUrl,
       assistantId,
       langsmithApiKey: langsmithApiKey || undefined,
+      autoEmailReport,
     });
     onOpenChange(false);
   };
@@ -102,6 +108,20 @@ export function ConfigDialog({
               placeholder="lsv2_pt_..."
               value={langsmithApiKey}
               onChange={(e) => setLangsmithApiKey(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="autoEmailReport">
+              Email the report after each run
+              <span className="block text-sm text-muted-foreground">
+                Delivered by the deployment&apos;s /email/send endpoint to the
+                mailbox configured on the server.
+              </span>
+            </Label>
+            <Switch
+              id="autoEmailReport"
+              checked={autoEmailReport}
+              onCheckedChange={setAutoEmailReport}
             />
           </div>
         </div>
